@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>aitrainingplan.app — Agent Pipeline</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root{
+    --ink:#14171a;
+    --paper:#f4f2ec;
+    --lime:#c8ff3d;
+    --lime-dim:#8fb52b;
+    --steel:#41618c;
+    --line:#d8d4c8;
+    --danger:#c2452c;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:40px 24px 80px;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+
+  header{margin-bottom:36px;}
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--lime);
+    margin-bottom:10px;
+  }
+  h1{
+    font-family:'Bebas Neue',sans-serif;
+    font-size:56px;
+    letter-spacing:.01em;
+    line-height:.95;
+    margin:0 0 12px;
+  }
+  p.sub{color:#a9a49a;max-width:560px;line-height:1.5;font-size:15px;}
+
+  /* --- INPUT PANEL --- */
+  .panel{
+    background:#1c2024;
+    border:1px solid #2a2f34;
+    border-radius:14px;
+    padding:24px;
+    margin-bottom:36px;
+  }
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px;}
+  label{display:block;font-size:12px;color:#a9a49a;margin-bottom:6px;font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.08em;}
+  select,input{
+    width:100%;padding:10px 12px;background:#14171a;border:1px solid #2a2f34;
+    border-radius:8px;color:var(--paper);font-family:'Inter';font-size:14px;
+  }
+  button.run{
+    background:var(--lime);color:#14171a;border:none;padding:14px 22px;
+    border-radius:8px;font-weight:700;font-size:14px;cursor:pointer;
+    font-family:'Inter';letter-spacing:.02em;
+  }
+  button.run:disabled{opacity:.5;cursor:not-allowed;}
+  button.run:hover:not(:disabled){background:#d9ff6b;}
+
+  /* --- RELAY TRACK --- */
+  .track{
+    position:relative;
+    display:flex;
+    justify-content:space-between;
+    margin:44px 0 30px;
+    padding:0 6px;
+  }
+  .track::before{
+    content:'';position:absolute;top:19px;left:24px;right:24px;height:2px;
+    background:#2a2f34;z-index:0;
+  }
+  .track .fill{
+    position:absolute;top:19px;left:24px;height:2px;background:var(--lime);
+    width:0%;transition:width .6s ease;z-index:1;
+  }
+  .station{position:relative;z-index:2;text-align:center;width:120px;}
+  .baton{
+    width:40px;height:40px;border-radius:50%;background:#14171a;border:2px solid #2a2f34;
+    margin:0 auto 10px;display:flex;align-items:center;justify-content:center;
+    font-family:'JetBrains Mono';font-size:13px;color:#6b6a63;transition:all .3s ease;
+  }
+  .station.active .baton{border-color:var(--lime);color:var(--lime);box-shadow:0 0 0 5px rgba(200,255,61,.12);animation:pulse 1.2s infinite;}
+  .station.done .baton{background:var(--lime);border-color:var(--lime);color:#14171a;}
+  .station.error .baton{background:var(--danger);border-color:var(--danger);color:#fff;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 5px rgba(200,255,61,.12);}50%{box-shadow:0 0 0 9px rgba(200,255,61,.05);}}
+  .station .name{font-family:'JetBrains Mono';font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#a9a49a;}
+  .station.active .name, .station.done .name{color:var(--paper);}
+  .station .role{font-size:11px;color:#6b6a63;margin-top:2px;}
+
+  /* --- AGENT LOG --- */
+  .log{display:flex;flex-direction:column;gap:14px;margin-bottom:30px;}
+  .card{
+    background:#1c2024;border:1px solid #2a2f34;border-radius:12px;
+    padding:18px 20px;display:none;
+  }
+  .card.show{display:block;animation:fadein .35s ease;}
+  @keyframes fadein{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+  .card h3{
+    margin:0 0 8px;font-family:'JetBrains Mono';font-size:12px;text-transform:uppercase;
+    letter-spacing:.08em;color:var(--lime);display:flex;align-items:center;gap:8px;
+  }
+  .card .body{font-size:13.5px;line-height:1.55;color:#cfcbc0;white-space:pre-wrap;}
+  .card .body.mono{font-family:'JetBrains Mono';font-size:12.5px;color:#9fb98a;}
+  .flag{
+    display:inline-block;background:rgba(194,69,44,.15);color:#e08a72;
+    border:1px solid rgba(194,69,44,.4);padding:2px 8px;border-radius:6px;
+    font-size:11px;font-family:'JetBrains Mono';margin:3px 6px 0 0;
+  }
+
+  /* --- FINAL PLAN --- */
+  #finalWrap{display:none;}
+  #finalWrap.show{display:block;}
+  .final-panel{
+    background:var(--paper);color:var(--ink);border-radius:14px;padding:32px;
+  }
+  .final-panel h2{font-family:'Bebas Neue';font-size:34px;margin:0 0 4px;letter-spacing:.01em;}
+  .final-panel .meta{font-family:'JetBrains Mono';font-size:11px;color:var(--steel);text-transform:uppercase;letter-spacing:.08em;margin-bottom:20px;}
+  .final-panel .content{font-size:14.5px;line-height:1.7;}
+  .final-panel .content h3{font-family:'Bebas Neue';font-size:22px;margin:22px 0 4px;color:var(--steel);}
+  .final-panel .content strong{color:#14171a;}
+  .final-panel .content ul{margin:4px 0 12px;padding-left:20px;}
+
+  .status-line{font-family:'JetBrains Mono';font-size:12px;color:#6b6a63;margin-top:10px;min-height:16px;}
+  footer{margin-top:50px;font-family:'JetBrains Mono';font-size:11px;color:#4a4842;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">aitrainingplan.app — internal tool</div>
+    <h1>THREE AGENTS.<br>ONE TRAINING PLAN.</h1>
+    <p class="sub">Enter an athlete brief and hand it off down the relay: a <strong>Coach</strong> drafts the plan, a <strong>Physio</strong> checks it for overtraining and imbalance, and an <strong>Editor</strong> publishes the final version. Each leg is a separate model call — nothing is generated in a single pass.</p>
+  </header>
+
+  <div class="panel">
+    <div class="grid">
+      <div>
+        <label>Primary Goal</label>
+        <select id="goal">
+          <option>Run a first marathon</option>
+          <option>Build general strength</option>
+          <option>Lose fat, keep muscle</option>
+          <option>Improve 5k time</option>
+        </select>
+      </div>
+      <div>
+        <label>Experience Level</label>
+        <select id="level">
+          <option>Beginner</option>
+          <option>Intermediate</option>
+          <option>Advanced</option>
+        </select>
+      </div>
+      <div>
+        <label>Days available / week</label>
+        <input id="days" type="number" min="2" max="7" value="4">
+      </div>
+      <div>
+        <label>Plan length (weeks)</label>
+        <input id="weeks" type="number" min="2" max="16" value="6">
+      </div>
+    </div>
+    <button class="run" id="runBtn" onclick="runPipeline()">Run the relay →</button>
+    <div class="status-line" id="statusLine"></div>
+  </div>
+
+  <div class="track" id="track">
+    <div class="fill" id="fill"></div>
+    <div class="station" id="s1"><div class="baton">01</div><div class="name">Coach</div><div class="role">generate</div></div>
+    <div class="station" id="s2"><div class="baton">02</div><div class="name">Physio</div><div class="role">validate</div></div>
+    <div class="station" id="s3"><div class="baton">03</div><div class="name">Editor</div><div class="role">publish</div></div>
+  </div>
+
+  <div class="log">
+    <div class="card" id="card1">
+      <h3>🏃 Coach — draft plan (JSON)</h3>
+      <div class="body mono" id="out1"></div>
+    </div>
+    <div class="card" id="card2">
+      <h3>🩺 Physio — safety &amp; balance review</h3>
+      <div class="body" id="out2"></div>
+    </div>
+    <div class="card" id="card3">
+      <h3>📝 Editor — publish</h3>
+      <div class="body mono" id="out3"></div>
+    </div>
+  </div>
+
+  <div id="finalWrap">
+    <div class="final-panel">
+      <div class="meta">Final published output · reviewed by Physio agent</div>
+      <h2 id="finalTitle">Your Training Plan</h2>
+      <div class="content" id="finalContent"></div>
+    </div>
+  </div>
+
+  <footer>agent pipeline demo · generator → validator → publisher · claude-sonnet-4-6</footer>
+</div>
+
+<script>
+async function callClaude(systemPrompt, userPrompt) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 1000,
+      system: systemPrompt,
+      messages: [{ role: "user", content: userPrompt }]
+    })
+  });
+  const data = await res.json();
+  const text = (data.content || []).filter(b => b.type === "text").map(b => b.text).join("\n");
+  return text;
+}
+
+function setStation(id, state) {
+  const el = document.getElementById(id);
+  el.classList.remove('active','done','error');
+  if (state) el.classList.add(state);
+}
+
+function setFill(pct) {
+  document.getElementById('fill').style.width = pct + '%';
+}
+
+function showCard(id) {
+  document.getElementById(id).classList.add('show');
+}
+
+function setStatus(msg) {
+  document.getElementById('statusLine').textContent = msg;
+}
+
+function stripFences(t) {
+  return t.replace(/```json/g,'').replace(/```/g,'').trim();
+}
+
+async function runPipeline() {
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  ['card1','card2','card3'].forEach(id => document.getElementById(id).classList.remove('show'));
+  document.getElementById('finalWrap').classList.remove('show');
+  ['s1','s2','s3'].forEach(id => setStation(id, null));
+  setFill(0);
+
+  const goal = document.getElementById('goal').value;
+  const level = document.getElementById('level').value;
+  const days = document.getElementById('days').value;
+  const weeks = document.getElementById('weeks').value;
+
+  const brief = `Goal: ${goal}. Experience level: ${level}. Training days available per week: ${days}. Plan length: ${weeks} weeks.`;
+
+  // --- AGENT 1: GENERATOR ("Coach") ---
+  try {
+    setStation('s1','active');
+    setStatus('Coach agent is drafting the plan…');
+    showCard('card1');
+    document.getElementById('out1').textContent = 'Generating…';
+
+    const genSystem = `You are an exercise coach agent. Given an athlete brief, output ONLY a JSON object (no markdown fences, no prose) with this shape:
+{"weeks": [{"week": 1, "focus": "...", "days": [{"day":"Mon","session":"..."}]}]}
+Keep it concise: one line per session. Match the number of weeks and days/week requested exactly.`;
+
+    const draftRaw = await callClaude(genSystem, brief);
+    const draft = stripFences(draftRaw);
+    document.getElementById('out1').textContent = draft;
+    setStation('s1','done');
+    setFill(33);
+
+    // --- AGENT 2: VALIDATOR ("Physio") ---
+    setStation('s2','active');
+    setStatus('Physio agent is checking for overtraining and imbalance…');
+    showCard('card2');
+    document.getElementById('out2').textContent = 'Reviewing…';
+
+    const validateSystem = `You are a physiotherapist / load-management agent reviewing a training plan JSON produced by another agent.
+Check specifically for: (1) missing or insufficient rest days, (2) unsafe progression for the stated experience level, (3) muscle-group or energy-system imbalance, (4) any day-count mismatch versus the brief.
+Respond in plain text with two short sections:
+ISSUES FOUND: (bullet list, or "None — plan is well balanced.")
+CORRECTED PLAN (JSON): the same JSON structure, corrected if needed, wrapped in nothing but the JSON on its own at the end after a line that says "JSON:".`;
+
+    const validateUser = `Athlete brief: ${brief}\n\nDraft plan JSON from Coach agent:\n${draft}`;
+    const reviewRaw = await callClaude(validateSystem, validateUser);
+
+    const jsonSplit = reviewRaw.split(/JSON:/i);
+    const issuesText = jsonSplit[0].trim();
+    const correctedJson = jsonSplit[1] ? stripFences(jsonSplit[1]) : draft;
+
+    document.getElementById('out2').innerHTML = issuesText
+      .split('\n')
+      .map(l => l.trim())
+      .filter(Boolean)
+      .map(l => /^[-*•]/.test(l) ? `<span class="flag">${l.replace(/^[-*•]\s*/,'')}</span>` : `<div>${l}</div>`)
+      .join('');
+    setStation('s2','done');
+    setFill(66);
+
+    // --- AGENT 3: PUBLISHER ("Editor") ---
+    setStation('s3','active');
+    setStatus('Editor agent is formatting the final plan…');
+    showCard('card3');
+    document.getElementById('out3').textContent = 'Formatting…';
+
+    const publishSystem = `You are an editorial agent. Convert the given validated training plan JSON into clean, motivating HTML fragment (no <html>/<body> tags, no markdown fences) suitable for direct injection into a page.
+Use <h3> for each week's focus, <ul><li> for sessions. Keep copy plain, active-voice, no fluff. Do not include the word "JSON".`;
+
+    const publishRaw = await callClaude(publishSystem, `Validated plan JSON:\n${correctedJson}\n\nAthlete brief for context: ${brief}`);
+    const published = publishRaw.replace(/```html/g,'').replace(/```/g,'').trim();
+
+    document.getElementById('out3').textContent = '✓ Published ' + weeks + '-week plan (' + published.length + ' chars of HTML)';
+    setStation('s3','done');
+    setFill(100);
+
+    document.getElementById('finalTitle').textContent = goal + ' — ' + weeks + ' Week Plan';
+    document.getElementById('finalContent').innerHTML = published;
+    document.getElementById('finalWrap').classList.add('show');
+    setStatus('Pipeline complete: generate → validate → publish.');
+
+  } catch (err) {
+    setStatus('Error: ' + err.message);
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>
